@@ -6,7 +6,7 @@ import subprocess
 
 
 def build(output, version="v04"):
-    if version not in ("v04", "v05"):
+    if version not in ("v04", "v05", "v06"):
         raise ValueError("未知のRust版です")
     repository = Path(__file__).resolve().parents[1]
     workspace = repository / 'rendering-sandbox'
@@ -29,6 +29,6 @@ def build(output, version="v04"):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--destination', required=True, type=Path)
-    parser.add_argument('--version', choices=['v04', 'v05'], default='v04')
+    parser.add_argument('--version', choices=['v04', 'v05', 'v06'], default='v04')
     args = parser.parse_args()
     build(args.destination, args.version)

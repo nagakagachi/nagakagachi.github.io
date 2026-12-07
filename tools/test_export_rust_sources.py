@@ -63,6 +63,19 @@ class SourceExportTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, f'test.wgsl.*{reason}'):
                     export_sources(self.repo, self.bundle, 'v05')
 
+    def test_v06_exports_product_crates_without_scratch_files(self):
+        import shutil
+        shutil.copytree(self.source.parent, self.repo / 'rendering-sandbox/v06')
+        root = self.repo / 'rendering-sandbox/clustered-mesh'
+        (root / 'src').mkdir(parents=True)
+        (root / 'target').mkdir()
+        (root / 'src/lib.rs').write_bytes(b'pub struct Mesh;\r\n')
+        (root / 'target/generated.rs').write_bytes(b'not public')
+        result = export_sources(self.repo, self.bundle, 'v06')
+        names = [x['path'] for x in result['files']]
+        self.assertIn('workspace/clustered-mesh/src/lib.rs', names)
+        self.assertFalse(any('target/' in x for x in names))
+
     def test_output_and_version_are_restricted(self):
         with self.assertRaises(ValueError):
             export_sources(self.repo, self.repo / '.work', 'v05')

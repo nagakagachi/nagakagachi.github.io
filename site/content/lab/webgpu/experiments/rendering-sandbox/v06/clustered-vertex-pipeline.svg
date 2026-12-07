@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 650" role="img" aria-labelledby="title desc">
+<title id="title">通常の頂点シェーダで描画するクラスタの処理フロー</title>
+<desc id="desc">オフラインでMeshletを集約し、実行時にComputeで可視性を判定。通常のインデックスバッファとStorage頂点バッファから頂点シェーダが形状を復元する。</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#9caebd"/></marker></defs>
+<rect width="900" height="650" rx="16" fill="#17212b"/>
+<g font-family="sans-serif" fill="#edf4fa" font-size="18">
+<text x="28" y="37" font-size="23" font-weight="bold">Meshletの局所性を利用し、従来のIndexed Drawで描画</text>
+<rect x="24" y="58" width="852" height="134" rx="10" fill="#24323e"/>
+<text x="42" y="86" fill="#91cfff">変換時（CPU / meshoptimizer）</text>
+<rect x="42" y="105" width="180" height="61" rx="7" fill="#34506a"/><text x="61" y="132">材質ごとに分離</text><text x="61" y="155" font-size="15">元モデルの三角形</text>
+<rect x="286" y="105" width="230" height="61" rx="7" fill="#34506a"/><text x="302" y="132">小さなMeshletを生成</text><text x="302" y="155" font-size="15">空間局所性を保つ</text>
+<rect x="580" y="105" width="272" height="61" rx="7" fill="#356451"/><text x="597" y="132">描画クラスタへ集約</text><text x="597" y="155" font-size="15">目標32 Meshlet / u16範囲を検査</text>
+<rect x="24" y="211" width="852" height="411" rx="10" fill="#202e3a"/>
+<text x="42" y="242" fill="#91cfff">実行時（通常の頂点シェーダ・ラスタライザ）</text>
+<rect x="42" y="265" width="230" height="89" rx="7" fill="#34506a"/><text x="57" y="292">Compute：AABBカリング</text><text x="57" y="318" font-size="16">Main / CSMごとに判定</text><text x="57" y="340" font-size="16">各クラスタの引数へ直接書込</text>
+<rect x="331" y="265" width="250" height="89" rx="7" fill="#356451"/><text x="347" y="292">Indirect引数バッファ</text><text x="347" y="318" font-size="16">可視：instanceCount = 1</text><text x="347" y="340" font-size="16">不可視：instanceCount = 0</text>
+<rect x="640" y="265" width="212" height="89" rx="7" fill="#5c4d36"/><text x="655" y="292">CPU：コマンド発行</text><text x="655" y="318" font-size="16">全クラスタ分の</text><text x="655" y="340" font-size="16">draw_indexed_indirect</text>
+<rect x="42" y="408" width="230" height="89" rx="7" fill="#34506a"/><text x="57" y="438">通常のu16 IB</text><text x="57" y="465" font-size="16">クラスタ内のローカルIndex</text><text x="57" y="485" font-size="16">連結IBの範囲をDrawで指定</text>
+<rect x="331" y="408" width="250" height="89" rx="7" fill="#34506a"/><text x="347" y="438">Vertex Shader</text><text x="347" y="465" font-size="16">Index＋baseVertex → クラスタID</text><text x="347" y="485" font-size="16">Storageから読込・量子化を復元</text>
+<rect x="640" y="408" width="212" height="89" rx="7" fill="#356451"/><text x="655" y="438">通常のラスタライズ</text><text x="655" y="465" font-size="16">ZPre / Shadow / Base</text><text x="655" y="485" font-size="16">各パスのPSOで描画</text>
+<rect x="331" y="548" width="250" height="49" rx="7" fill="#34506a"/><text x="347" y="579" font-size="16">Storage VB ＋ クラスタ情報</text>
+<text x="42" y="550" font-size="15" fill="#b9cbd9">GPU→CPUの可視判定読戻しなし</text><text x="42" y="575" font-size="15" fill="#b9cbd9">可視Drawの圧縮は未実装</text>
+</g>
+<g fill="none" stroke="#9caebd" stroke-width="2" marker-end="url(#arrow)">
+<path d="M222 136H280"/><path d="M516 136H574"/>
+<path d="M272 310H325"/><path d="M640 310H587"/>
+<path d="M456 354V402"/><path d="M272 453H325"/><path d="M581 453H634"/><path d="M456 548V503"/>
+</g></svg>

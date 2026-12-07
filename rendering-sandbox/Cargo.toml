@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["v04", "v05"]
+members = ["v04", "v05", "v06", "clustered-mesh", "mesh-converter"]
 default-members = ["v04"]
 
 [profile.release]

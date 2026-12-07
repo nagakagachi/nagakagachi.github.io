@@ -1,5 +1,6 @@
 """Build from canonical site sources; disposable staging stays in the OS temp directory."""
 import argparse
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,7 +15,10 @@ def main():
     parser.add_argument('--destination', required=True, type=Path)
     parser.add_argument('--hugo', default='hugo')
     parser.add_argument('--drafts', action='store_true')
+    parser.add_argument('--model-samples', type=Path, help='下書きプレビューにだけローカル.cmeshを追加する')
     args = parser.parse_args()
+    if args.model_samples and not args.drafts:
+        parser.error('--model-samplesには--draftsが必要です')
     repository = Path(__file__).resolve().parents[1]
     destination = args.destination.resolve()
     if destination == Path(destination.anchor) or destination == repository or destination in repository.parents or repository in destination.parents:
@@ -29,7 +33,7 @@ def main():
         subprocess.run(['node', str(compiler), '--project', str(repository / 'tsconfig.json'),
                         '--outDir', str(stage / 'content')], cwd=repository, check=True)
         # 下書きのRust版は公開ビルドへ混入させない。公開時には生成を必須にする。
-        for version in ('v04', 'v05'):
+        for version in ('v04', 'v05', 'v06'):
             bundle = Path('content/lab/webgpu/experiments/rendering-sandbox') / version
             rust_page = repository / 'site' / bundle / 'index.md'
             if rust_page.exists() and (args.drafts or 'draft: true' not in rust_page.read_text(encoding='utf-8-sig')):
@@ -37,6 +41,29 @@ def main():
                 generated = build_rust(Path(temporary) / f'rust-web-{version}', version)
                 for asset in ('sandbox.js', 'sandbox_bg.wasm'):
                     shutil.copy2(generated / asset, stage / bundle / asset)
+        if args.model_samples:
+            # 再配布未確認のモデルを正本や公開ビルドへ混入させない。
+            asset_root = stage / 'static/models/clustered-mesh'
+            catalog_path = asset_root / 'catalog.json'
+            catalog = json.loads(catalog_path.read_text(encoding='utf-8'))
+            for entry in catalog:
+                if not entry['local_only']:
+                    continue
+                name = entry['file']
+                if Path(name).name != name or '/' in name or '\\' in name:
+                    raise ValueError('サンプル名はファイル名だけを指定してください')
+                source = args.model_samples / name
+                if source.is_file():
+                    material_name = name[:-4] if name.endswith('.zst') else name
+                    material_name = material_name[:-6] + '.cmeshmat' + ('.zst' if name.endswith('.zst') else '')
+                    material = args.model_samples / material_name
+                    if not material.is_file():
+                        raise ValueError(f'材質ファイルがありません: {material}')
+                    shutil.copy2(material, asset_root / material_name)
+                    shutil.copy2(source, asset_root / name)
+                    entry['available'] = True
+                    entry['bytes'] = source.stat().st_size
+            catalog_path.write_text(json.dumps(catalog, ensure_ascii=False), encoding='utf-8')
         command = [args.hugo, '--source', str(stage), '--destination', str(destination),
                    '--cacheDir', str(Path(temporary) / 'cache'), '--noBuildLock',
                    '--cleanDestinationDir', '--minify', '--panicOnWarning']

@@ -14,3 +14,6 @@
 
 # Rust workspace build artifacts
 /rendering-sandbox/target/
+
+# Pythonツールの再生成可能なキャッシュ
+/tools/__pycache__/

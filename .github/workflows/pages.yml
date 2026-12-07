@@ -48,7 +48,7 @@ jobs:
           python3 - <<'PY'
           import os
           from pathlib import Path
-          pages = [Path(f'site/content/lab/webgpu/experiments/rendering-sandbox/{version}/index.md') for version in ('v04', 'v05')]
+          pages = [Path(f'site/content/lab/webgpu/experiments/rendering-sandbox/{version}/index.md') for version in ('v04', 'v05', 'v06')]
           enabled = any(page.exists() and 'draft: true' not in page.read_text(encoding='utf-8-sig') for page in pages)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'enabled={str(enabled).lower()}\n')

@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Bistro Exterior",
+    "file": "bistro-exterior.cmesh.zst",
+    "bytes": 24773978,
+    "available": true,
+    "local_only": false,
+    "attribution": "Amazon Lumberyard Bistro, ORCA (2017). https://developer.nvidia.com/orca/amazon-lumberyard-bistro\nCC BY 4.0. FBXを静的形状へ変換、元材質の定数を別ファイルへ保存、UV0等の任意属性を保持、全画像を除外、クラスタ化・量子化・圧縮。",
+    "license": "CC BY 4.0"
+  },
+  {
+    "name": "San Miguel",
+    "file": "san-miguel.cmesh.zst",
+    "bytes": 50460838,
+    "available": true,
+    "local_only": false,
+    "attribution": "Guillermo M. Leal Llaguno; San Miguel 2.1, improved by Morgan McGuire, Guedis Cardenas, Michael Mara, Nicholas Hull (2017). Computer Graphics Archive: https://casual-effects.com/data\n研究・教育用途、帰属表示付き。画像除外、材質定数分離、クラスタ化・量子化・Zstd圧縮。",
+    "license": "Research / educational use with attribution"
+  }
+]

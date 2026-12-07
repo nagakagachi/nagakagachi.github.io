@@ -1,6 +1,6 @@
 ﻿# RenderingSandboxのRust実装
 
-版ごとに独立したcrateを置くCargo workspace。v04の正本はv04/、v05の正本はv05/であり、公開済みv03のTypeScriptは変更しない。将来の版から実行時に過去版のソースを参照しない。
+版ごとに独立したcrateを置くCargo workspace。v06はモデル描画とAmbient Occlusionの実験版で、公開済み版を変更せずにモデル変換・描画を検証する。形式・コンバータの正本はclustered-mesh/とmesh-converter/。v04の正本はv04/、v05の正本はv05/であり、公開済みv03のTypeScriptは変更しない。将来の版から実行時に過去版のソースを参照しない。
 
 ## 実行
 
@@ -90,3 +90,7 @@ Web版はCSSがCanvasの表示サイズを所有する。起動時のwith_inner_
 GitHubへのリンクはビルド時のHEADのコミットSHAに固定します。ローカルのソース変更を含む場合は閲覧ページに表示します。WGSLはRust側で連結する前の正本を掲載し、各Rustファイルの `include_str!` 参照もリンクします。下書き版は公開用ビルドではソースも生成しません。
 
 ソース配布の検証：`python -m unittest discover -s tools -p test_export_rust_sources.py`。公開ビルドでは `tools/validate_site.py` がソース導線とリンク先も検証します。
+
+## v06のモデル変換
+
+[Mesh Converter](mesh-converter/README.md)、[Clustered Mesh Format](clustered-mesh/README.md)、[v06の実行・検証](v06/README.md)を参照。コンバータは元モデルを読み取り専用で扱い、モデル生成物・ログ・レポートをリポジトリ外へ出力する。公開用ビルドはv06のページ・Wasm・ソース閲覧用データを生成する。

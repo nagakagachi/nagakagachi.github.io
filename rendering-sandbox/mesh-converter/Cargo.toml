@@ -1,0 +1,25 @@
+[package]
+name = "mesh-converter"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+clustered-mesh = { path = "../clustered-mesh" }
+meshopt = "=0.7.0"
+zstd = { version = "=0.13.3", default-features = false }
+bytemuck = "1.24"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tobj = "=4.0.3"
+
+ufbx = "=0.11.5"
+
+gltf = { version = "=1.4.1", default-features = false, features = ["utils", "names", "import"] }
+glam = "0.30"
+tempfile = "3"
+encoding_rs = "0.8"
+tiny_http = "0.12"
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "=0.18.0", default-features = false }

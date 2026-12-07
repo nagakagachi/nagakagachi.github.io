@@ -1,0 +1,8 @@
+{
+  "units_to_meters": 1.0,
+  "target_meshlets": 32,
+  "position_min_exponent": -10,
+  "simplify_ratio": 0.5,
+  "simplify_error_m": 0.005,
+  "meshlet_builder": "spatial"
+}

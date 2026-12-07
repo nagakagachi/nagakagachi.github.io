@@ -29,6 +29,9 @@ body:has(.rust-sandbox-article) main.shell { max-width:none; }
 <div class="rust-sandbox-start">
 <button id="rust-start" type="button">実行</button>
 {{ if .Params.view_copy }}<button id="rust-copy" type="button" disabled>ビュー画像をコピー</button>{{ end }}
+{{ if .Params.model_upload }}
+<input id="rust-model" type="file" accept=".cmesh,.cmeshmat,.zst" multiple hidden>
+{{ end }}
 <p id="rust-status" role="status">実行ボタンでRust / WebGPUを起動します</p>
 </div>
 <canvas id="rust-canvas" style="display:block;width:100%;height:max(320px,calc((100cqw - 300px) * 9 / 16 + 40px));max-height:85vh;outline:none" aria-label="Rust RenderingSandboxの描画と操作パネル" tabindex="0"></canvas>
@@ -103,6 +106,114 @@ copyButton.addEventListener('click', async () => {
   }
 });
 {{ end }}
+{{ if .Params.model_upload }}
+const modelInput = document.querySelector('#rust-model');
+// ファイル選択はeguiから要求する。DOM側には非表示inputとブラウザI/Oだけを残す。
+window.rustOpenModel = () => { modelInput.value = ''; modelInput.click(); };
+// サンプルもローカルファイルも、同じWasmデコーダーへ渡す。
+window.rustLoadModelSample = async path => {
+  try {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const total = Number(response.headers.get('Content-Length') || 0);
+    const limit = 512 * 1024 * 1024;
+    if (total > limit) throw new Error('ファイルの上限は512 MiBです');
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+    let reported = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > limit) { await reader.cancel(); throw new Error('ファイルの上限は512 MiBです'); }
+      chunks.push(value);
+      if (performance.now() - reported > 200) {
+        const progress = total ? `${Math.min(100, Math.round(received / total * 100))}%` : `${(received / 1048576).toFixed(1)} MiB`;
+        sandboxModule.model_file_status(`サンプルを読み込み中 ${progress}`, true);
+        reported = performance.now();
+      }
+    }
+    const bytes = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    sandboxModule.model_file_status('サンプルを展開しています', true);
+    const materials = await fetch(materialName(path));
+    if (!materials.ok) throw new Error(`cmeshmat HTTP ${materials.status}`);
+    const materialBytes = new Uint8Array(await materials.arrayBuffer());
+    if (materialBytes.byteLength > 16*1024*1024) throw new Error('cmeshmatの上限は16 MiBです');
+    sandboxModule.load_clustered_mesh(bytes, materialBytes, path, materialName(path));
+  } catch (error) {
+    status.textContent = `サンプルを読み込めません: ${error.message}`;
+    sandboxModule.model_file_status(status.textContent, false);
+  }
+};
+function materialName(path) { return path.replace(/\.cmesh(\.zst)?$/i, (_, zst) => '.cmeshmat' + (zst || '')); }
+let converterPoll;
+window.rustConverterAction = async (action, port, config, encoding) => {
+  const root = `http://127.0.0.1:${port}`;
+  const notify = (message, busy, ready) => sandboxModule.converter_status(message, busy, ready);
+  const readStatus = async () => {
+    const response = await fetch(`${root}/status`, { signal: AbortSignal.timeout(3000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const state = await response.json();
+    if (state.protocol !== 'cmesh-converter-7') throw new Error(`旧版の変換ツールです（${state.protocol}）。cmesh v6対応版をポート8797で起動し、UIのポートも8797にしてください。旧生成物は再変換が必要です`);
+    notify(state.message, state.busy, state.result_ready);
+    return state;
+  };
+  const poll = async () => {
+    try { if ((await readStatus()).busy) converterPoll = setTimeout(poll, 500); }
+    catch (error) { notify(`変換ツールとの接続が切れました: ${error.message}`, false, false); }
+  };
+  try {
+    clearTimeout(converterPoll);
+    const state = await readStatus();
+    if (action === 'load') {
+      if (!state.result_ready || state.busy) throw new Error('変換済みファイルがありません');
+      const response = await fetch(`${root}/result`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 512 * 1024 * 1024) throw new Error('ファイルの上限は512 MiBです');
+      sandboxModule.model_file_status('生成したモデルを読み込んでいます', true);
+      const materialResponse = await fetch(`${root}/result-materials`);
+      if (!materialResponse.ok) throw new Error('cmeshmatを取得できません');
+      const materialBytes = new Uint8Array(await materialResponse.arrayBuffer());
+      if (materialBytes.byteLength > 16*1024*1024) throw new Error('cmeshmatの上限は16 MiBです');
+      sandboxModule.load_clustered_mesh(bytes, materialBytes, state.output_name, materialName(state.output_name));
+      return;
+    }
+    if (action === 'convert') {
+      const response = await fetch(`${root}/convert`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cmesh-Request': '1' },
+        body: JSON.stringify({ config: JSON.parse(config), license_encoding: encoding }),
+      });
+      if (!response.ok) { const error = await response.json(); throw new Error(error.error || `HTTP ${response.status}`); }
+      notify('入力・ライセンス・保存先を選択してください', true, false);
+      converterPoll = setTimeout(poll, 500);
+    } else if (state.busy) { converterPoll = setTimeout(poll, 500); }
+  } catch (error) {
+    notify(`変換ツールに接続できません: ${error.message}。mesh-converter serve --port ${port}を起動してください`, false, false);
+  }
+};
+modelInput.addEventListener('cancel', () => sandboxModule?.model_file_status('ファイル選択をキャンセルしました', false));
+modelInput.addEventListener('change', async () => {
+  const files = Array.from(modelInput.files);
+  if (!files.length || !sandboxModule) return;
+  const file = files.find(f => /\.cmesh(\.zst)?$/i.test(f.name));
+  try {
+    const material = file && files.find(f => f.name.replace(/\.zst$/i, '').toLowerCase() === file.name.replace(/\.zst$/i, '').replace(/\.cmesh$/i, '.cmeshmat').toLowerCase());
+    if (files.length !== 2 || !file || !material) throw new Error('同名の.cmeshと.cmeshmatを選択してください（.zst圧縮も対応）');
+    if (material.size > 16*1024*1024) throw new Error('cmeshmatの上限は16 MiBです');
+    if (file.size > 512 * 1024 * 1024) throw new Error('ファイルの上限は512 MiBです');
+    status.textContent = 'モデルを読み込んでいます';
+    sandboxModule.model_file_status('モデルを読み込んでいます', true);
+    sandboxModule.load_clustered_mesh(new Uint8Array(await file.arrayBuffer()), new Uint8Array(await material.arrayBuffer()), file.name, material.name);
+  } catch (error) {
+    status.textContent = `モデルを読み込めません: ${error.message}`;
+    sandboxModule.model_file_status(status.textContent, false);
+  }
+});
+{{ end }}
 button.addEventListener('click', async () => {
   button.disabled = true;
   status.textContent = 'Rust / WebGPUを初期化しています';
@@ -112,6 +223,13 @@ button.addEventListener('click', async () => {
     await module.default({ module_or_path: {{ $sandboxWasm.RelPermalink | jsonify | safeJS }} });
     sandboxModule = module;
     module.start();
+{{ if .Params.model_upload }}
+    // GPU初期化より先に取得が終わった場合は、Rust側で一覧を保留する。
+    fetch('/models/clustered-mesh/catalog.json').then(async response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      module.set_model_catalog(new Uint8Array(await response.arrayBuffer()));
+    }).catch(error => module.model_file_status(`サンプル一覧を取得できません: ${error.message}。ローカルファイルは開けます`, false));
+{{ end }}
   } catch (error) {
     status.textContent = `起動できませんでした: ${error.message}`;
   }

@@ -5,7 +5,7 @@ import re
 import subprocess
 
 GITHUB = 'https://github.com/nagakagachi/nagakagachi.github.io'
-LANGUAGES = {'.rs': 'rust', '.wgsl': 'wgsl', '.toml': 'toml', '.lock': 'toml', '.md': 'markdown'}
+LANGUAGES = {'.rs': 'rust', '.wgsl': 'wgsl', '.toml': 'toml', '.lock': 'toml', '.md': 'markdown', '.json': 'json'}
 
 
 def export_sources(repository, bundle, version):
@@ -27,13 +27,26 @@ def export_sources(repository, bundle, version):
         p = repository / relative
         if p.is_file() and p.suffix in ('.rs', '.wgsl'):
             paths[p.relative_to(canonical).as_posix()] = p
-    for name in ('Cargo.toml', 'README.md'):
+    for name in ('Cargo.toml', 'README.md', 'THIRD_PARTY.md'):
         if (canonical / name).is_file():
             paths[name] = canonical / name
     for name in ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'README.md'):
         p = repository / 'rendering-sandbox' / name
         if p.is_file():
             paths['workspace/' + name] = p
+    if version == 'v06':
+        # 新版だけが使用する製品crateの原本も閲覧対象へ含める。
+        for crate in ('clustered-mesh', 'mesh-converter'):
+            root = repository / 'rendering-sandbox' / crate
+            listed = subprocess.check_output(
+                ['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--',
+                 root.relative_to(repository).as_posix()], cwd=repository).decode('utf-8')
+            for relative in filter(None, listed.split('\0')):
+                p = repository / relative
+                name = p.relative_to(root)
+                allowed = (name.parts[0] in ('src', 'config') or name.as_posix() in ('Cargo.toml', 'README.md'))
+                if allowed and p.is_file() and p.suffix in ('.rs', '.toml', '.md', '.json'):
+                    paths['workspace/' + crate + '/' + name.as_posix()] = p
     relative_paths = [p.relative_to(repository).as_posix() for p in paths.values()]
     dirty = bool(subprocess.check_output(
         ['git', 'status', '--porcelain', '--untracked-files=all', '--', *relative_paths], cwd=repository))
