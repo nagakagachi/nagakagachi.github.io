@@ -8,8 +8,8 @@ outputs: ["HTML", "Source"]
 view_copy: true
 model_upload: true
 preview: "preview.png"
-preview_alt: "Bistro Exteriorを描画し、建築物の接地や隙間の遮蔽を確認する実行例"
-preview_caption: "Bistro Exteriorの実行例。画像・テクスチャを省いたモデルでAOを検証します。"
+preview_alt: "地形・プロシージャル樹木・Bistro Exteriorを同時に描画した実行例"
+preview_caption: "地形・プロシージャル樹木・Bistro Exteriorを同時に描画した実行例。"
 description: "BistroとSan Miguelのクラスタ描画、cmesh変換、GTAO・Visibility Bitmask・CORTAOの比較と可視化"
 ---
 
